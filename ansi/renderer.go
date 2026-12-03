@@ -84,6 +84,14 @@ type Options struct {
 	// don't want to claim they were not loaded in between.
 	RemoteImageNotLoadedNote *string
 
+	// CodeBlockImage, when set, may display a code block as an image, e.g.
+	// a rendered diagram. It receives the block's language and code, and
+	// returns encoded image data in any format images support (PNG, JPEG,
+	// GIF, or SVG), or false to keep the code. It is only called when
+	// ImageProtocol can display images, and the code is rendered instead
+	// when the image can't be displayed.
+	CodeBlockImage func(language, code string) (data []byte, ok bool)
+
 	// caches holds the renderer's image caches. It is set by
 	// NewRenderContext; a nil value means images are loaded without
 	// caching.
@@ -170,6 +178,12 @@ func (r *ANSIRenderer) renderNode(w util.BufWriter, source []byte, node ast.Node
 	// children get rendered by their parent
 	if isChild(node) {
 		return ast.WalkContinue, nil
+	}
+
+	// Renderers are reused across documents; GraphicsCommands reports only
+	// the last one. A fresh slice keeps previously returned commands intact.
+	if entering && node.Type() == ast.TypeDocument {
+		*r.context.graphicsCommands = nil
 	}
 
 	e := r.NewElement(node, source)

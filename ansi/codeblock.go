@@ -1,8 +1,10 @@
 package ansi
 
 import (
+	"encoding/base64"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/alecthomas/chroma/v2"
@@ -130,6 +132,10 @@ func (e *CodeBlockElement) Render(w io.Writer, ctx RenderContext) error {
 	})
 	defer iw.Close() //nolint:errcheck
 
+	if e.displayImage(iw, ctx, indentation+margin) {
+		return nil
+	}
+
 	if len(theme) > 0 {
 		_, _ = renderText(iw, bs.Current().Style.StylePrimitive, rules.BlockPrefix)
 
@@ -148,4 +154,35 @@ func (e *CodeBlockElement) Render(w io.Writer, ctx RenderContext) error {
 	}
 
 	return el.Render(iw, ctx)
+}
+
+// displayImage writes the image [Options.CodeBlockImage] makes of the block
+// in place, like an image in an HTML block. It reports false when there is no
+// image or it can't be displayed, in which case the code is rendered instead,
+// the way an unloadable image falls back to its link.
+func (e *CodeBlockElement) displayImage(w io.Writer, ctx RenderContext, indent uint) bool {
+	render := ctx.options.CodeBlockImage
+	if render == nil || ctx.options.ImageProtocol == ImageProtocolNone {
+		return false
+	}
+	data, ok := render(e.Language, e.Code)
+	if !ok || len(data) == 0 {
+		return false
+	}
+	// A data URL reuses the image pipeline and its caches, keyed by content.
+	img := &ImageElement{URL: "data:;base64," + base64.StdEncoding.EncodeToString(data), Inline: true}
+	// The image must fit beside the block's indentation; wrapping would
+	// split its rows.
+	if width := ctx.blockStack.Width(ctx); width > indent {
+		if cols := int(width - indent); ctx.options.MaxImageColumns <= 0 || cols < ctx.options.MaxImageColumns {
+			ctx.options.MaxImageColumns = cols
+		}
+	}
+	var seq strings.Builder
+	if displayed, _ := img.displayImage(ctx, &seq, img.URL); !displayed {
+		return false
+	}
+	// The block already starts on its own line.
+	_, _ = io.WriteString(w, strings.TrimPrefix(seq.String(), "\n"))
+	return true
 }

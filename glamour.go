@@ -285,6 +285,16 @@ func WithRemoteImages() TermRendererOption {
 	}
 }
 
+// WithCodeBlockImage displays code blocks as the images render makes of them,
+// e.g. diagrams, when an image protocol is set (see [WithImageProtocol]).
+// render returns encoded image data, or false to keep the block's code.
+func WithCodeBlockImage(render func(language, code string) (data []byte, ok bool)) TermRendererOption {
+	return func(tr *TermRenderer) error {
+		tr.ansiOptions.CodeBlockImage = render
+		return nil
+	}
+}
+
 // WithRemoteImageNotLoadedNote sets the note appended right after the URL of
 // a remote image that wasn't loaded because remote image loading is disabled
 // (see [WithRemoteImages]). By default the note says that the image was not
