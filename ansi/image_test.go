@@ -970,3 +970,60 @@ func TestIsSVGData(t *testing.T) {
 		})
 	}
 }
+
+func TestCodeBlockImage(t *testing.T) {
+	var buf bytes.Buffer
+	// Wider than the page, so the image must shrink to fit beside the
+	// code block's indentation instead of wrapping its rows.
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 400, 40))); err != nil {
+		t.Fatal(err)
+	}
+	var calls []string
+	diagrams := func(language, code string) ([]byte, bool) {
+		calls = append(calls, language+":"+code)
+		if language != "diagram" {
+			return nil, false
+		}
+		if code == "broken\n" {
+			return []byte("not an image"), true
+		}
+		return buf.Bytes(), true
+	}
+	in := "```diagram\nA --> B\n```\n\n```go\nfmt.Println()\n```\n\n```diagram\nbroken\n```\n"
+
+	out, ar := renderImage(t, Options{WordWrap: 80, ImageProtocol: ImageProtocolKittyPlaceholders, CodeBlockImage: diagrams}, in)
+	text := visibleText(out)
+	if !strings.ContainsRune(text, kittyPlaceholder) || strings.Contains(text, "A --> B") {
+		t.Errorf("diagram block should display as an image instead of its code, got: %q", text)
+	}
+	var rows []int
+	for i, line := range strings.Split(text, "\n") {
+		if strings.ContainsRune(line, kittyPlaceholder) {
+			rows = append(rows, i)
+		}
+	}
+	if len(rows) < 2 || rows[len(rows)-1]-rows[0] != len(rows)-1 {
+		t.Errorf("placeholder rows should be consecutive lines, found them at %v", rows)
+	}
+	if !strings.Contains(text, "fmt.Println()") || !strings.Contains(text, "broken") {
+		t.Errorf("declined and undisplayable blocks should keep their code, got: %q", text)
+	}
+	if len(ar.GraphicsCommands()) == 0 {
+		t.Error("expected graphics commands for the diagram image")
+	}
+	var again bytes.Buffer
+	md := goldmark.New()
+	md.SetRenderer(renderer.NewRenderer(renderer.WithNodeRenderers(util.Prioritized(ar, 1000))))
+	if err := md.Convert([]byte("plain text"), &again); err != nil {
+		t.Fatal(err)
+	}
+	if got := ar.GraphicsCommands(); len(got) != 0 {
+		t.Errorf("a reused renderer should report only the last document's commands, got %d", len(got))
+	}
+
+	calls = nil
+	out, _ = renderImage(t, Options{WordWrap: 80, CodeBlockImage: diagrams}, in)
+	if len(calls) != 0 || !strings.Contains(visibleText(out), "A --> B") {
+		t.Errorf("without an image protocol the hook must not run, calls %q, got: %q", calls, out)
+	}
+}
