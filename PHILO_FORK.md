@@ -24,12 +24,20 @@ The patches add empty-description fallback, preserve nested emphasis and literal
 inline code, render regular links in table cells without address footnotes, and
 add opt-in table grid borders, border coloring, content-width sizing, and header
 cell styling on `ansi.StyleTable` (all disabled by default so upstream rendering
-remains unchanged). Bare URLs, email autolinks, and standalone images retain
+remains unchanged). An opt-in `ansi.Options.CodeBlockImage` /
+`glamour.WithCodeBlockImage` hook lets the application display a code block,
+such as a Mermaid diagram, as an image through the configured image protocol,
+falling back to the code when it declines or the image can't be displayed.
+A reused renderer's `GraphicsCommands` reports only the last document's
+commands instead of accumulating them across renders.
+Bare URLs, email autolinks, and standalone images retain
 their existing behavior. The added regression tests live in
-`ansi/link_hide_url_test.go` and `ansi/table_grid_test.go`.
+`ansi/link_hide_url_test.go`, `ansi/table_grid_test.go`, and
+`TestCodeBlockImage` in `ansi/image_test.go`.
 
-Changes affect `ansi/link.go`, `codespan.go`, `elements.go`, `emphasis.go`,
-`style.go`, `table.go`, and `table_links.go`. Keep patches focused and remove
+Changes affect `ansi/link.go`, `codeblock.go`, `codespan.go`, `elements.go`,
+`emphasis.go`, `renderer.go`, `style.go`, `table.go`, `table_links.go`, and
+`glamour.go`. Keep patches focused and remove
 them when upstream provides equivalent behavior. Preserve upstream tests and the
 MIT license. Philo-specific theme, viewport, and clipboard behavior belongs in
 the Philo repository.
