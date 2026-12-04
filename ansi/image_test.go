@@ -174,11 +174,11 @@ func TestImageProtocolKittyPlaceholders(t *testing.T) {
 		t.Errorf("expected image constrained to the block width, got: %q", cmds[1])
 	}
 
-	// Only the first cell of each row carries the row diacritic; the terminal
-	// infers the columns of the remaining cells, which keeps the document
-	// small. Each row must repeat the image ID in its foreground color, as
-	// style handling in wrapping writers can otherwise recolor the
-	// placeholders.
+	// The first cell of each row carries both the row and column-0 diacritics
+	// so terminals that do not default an omitted starting column (e.g. iTerm2)
+	// still increment the remaining bare placeholders left-to-right. Each row
+	// must repeat the image ID in its foreground color, as style handling in
+	// wrapping writers can otherwise recolor the placeholders.
 	lines := strings.Split(strings.TrimPrefix(out, "\n"), "\n")
 	var gridLines []string
 	for _, l := range lines {
@@ -189,20 +189,23 @@ func TestImageProtocolKittyPlaceholders(t *testing.T) {
 	if len(gridLines) == 0 {
 		t.Fatalf("expected placeholder grid in document, got: %q", out)
 	}
-	for _, l := range gridLines {
+	for row, l := range gridLines {
 		ph := string(kittyPlaceholder)
 		want := "\x1b[38;2;" +
 			strconv.Itoa(imageID(imgPath)>>16&0xff) + ";" +
 			strconv.Itoa(imageID(imgPath)>>8&0xff) + ";" +
-			strconv.Itoa(imageID(imgPath)&0xff) + "m" + ph
-		if !strings.HasPrefix(strings.TrimLeft(l, " "), want) {
-			t.Errorf("expected grid row to start with the image id color and a placeholder, got: %q", l[:min(80, len(l))])
+			strconv.Itoa(imageID(imgPath)&0xff) + "m" +
+			string([]rune{kittyPlaceholder, kitty.Diacritic(row), kitty.Diacritic(0)})
+		trimmed := strings.TrimLeft(l, " ")
+		if !strings.HasPrefix(trimmed, want) {
+			t.Errorf("row %d: expected grid row to start with image id color and (row, col=0) diacritics, got: %q", row, l[:min(80, len(l))])
 		}
 		if strings.Count(l, ph) != 76 {
-			t.Errorf("expected 76 placeholder cells, got %d", strings.Count(l, ph))
+			t.Errorf("row %d: expected 76 placeholder cells, got %d", row, strings.Count(l, ph))
 		}
-		if strings.Count(l, "\u0305")+strings.Count(l, "\u030D") > 2 {
-			t.Errorf("expected at most one row diacritic on the first cells, got: %q", l[:min(80, len(l))])
+		afterFirst := strings.TrimPrefix(trimmed, want)
+		if !strings.HasPrefix(afterFirst, strings.Repeat(ph, 75)+"\x1b[39m") {
+			t.Errorf("row %d: expected 75 bare placeholders after first cell, got: %q", row, afterFirst[:min(80, len(afterFirst))])
 		}
 	}
 }
