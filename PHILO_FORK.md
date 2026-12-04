@@ -29,15 +29,18 @@ remains unchanged). An opt-in `ansi.Options.CodeBlockImage` /
 such as a Mermaid diagram, as an image through the configured image protocol,
 falling back to the code when it declines or the image can't be displayed.
 A reused renderer's `GraphicsCommands` reports only the last document's
-commands instead of accumulating them across renders.
+commands instead of accumulating them across renders. Kitty Unicode placeholder
+grids explicitly emit the column-0 diacritic on each row's first cell so
+terminals that do not default an omitted starting column (such as iTerm2) still
+increment subsequent cells across the row.
 Bare URLs, email autolinks, and standalone images retain
 their existing behavior. The added regression tests live in
 `ansi/link_hide_url_test.go`, `ansi/table_grid_test.go`, and
 `TestCodeBlockImage` in `ansi/image_test.go`.
 
 Changes affect `ansi/link.go`, `codeblock.go`, `codespan.go`, `elements.go`,
-`emphasis.go`, `renderer.go`, `style.go`, `table.go`, `table_links.go`, and
-`glamour.go`. Keep patches focused and remove
+`emphasis.go`, `image.go`, `renderer.go`, `style.go`, `table.go`,
+`table_links.go`, and `glamour.go`. Keep patches focused and remove
 them when upstream provides equivalent behavior. Preserve upstream tests and the
 MIT license. Philo-specific theme, viewport, and clipboard behavior belongs in
 the Philo repository.
