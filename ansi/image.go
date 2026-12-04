@@ -564,10 +564,12 @@ func fitsDisplayBox(config image.Config, cols, rows int) bool {
 
 // placeholderGrid returns a cols x rows grid of Kitty graphics Unicode
 // placeholders for the image with the given ID. Each line of the grid carries
-// the image ID in its foreground color, and its first cell encodes the row
-// with a combining diacritic; the terminal infers the column of the remaining
-// cells from the preceding ones. This requires a terminal with 24-bit color
-// support.
+// the image ID in its foreground color, and its first cell encodes both the
+// row and column 0 with combining diacritics; the terminal infers the column
+// of the remaining cells from the preceding ones. Writing column 0 explicitly
+// is valid per the Kitty spec and required by terminals such as iTerm2 that do
+// not default an omitted starting column to 0. This requires a terminal with
+// 24-bit color support.
 func placeholderGrid(id, cols, rows int) string {
 	var b strings.Builder
 	for row := 0; row < rows; row++ {
@@ -583,6 +585,7 @@ func placeholderGrid(id, cols, rows int) string {
 		b.WriteByte('m')
 		b.WriteRune(kitty.Placeholder)
 		b.WriteRune(kitty.Diacritic(row))
+		b.WriteRune(kitty.Diacritic(0))
 		for col := 1; col < cols; col++ {
 			b.WriteRune(kitty.Placeholder)
 		}
